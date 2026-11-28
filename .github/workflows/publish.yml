@@ -1,0 +1,45 @@
+name: "Publish to LinkedIn"
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  handle-label:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # Only run when the label is "approved" or "rejected".
+    if: >
+      github.event.label.name == 'approved' ||
+      github.event.label.name == 'rejected'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Python dependencies
+        run: pip install requests anthropic
+
+      - name: Run publish / reject handler
+        env:
+          GITHUB_TOKEN:          ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY:     ${{ github.repository }}
+          ISSUE_NUMBER:          ${{ github.event.issue.number }}
+          ISSUE_BODY:            ${{ github.event.issue.body }}
+          LABEL_NAME:            ${{ github.event.label.name }}
+          LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
+          DRY_RUN:               ${{ secrets.DRY_RUN || 'false' }}
+        run: |
+          cd src
+          python publish.py
