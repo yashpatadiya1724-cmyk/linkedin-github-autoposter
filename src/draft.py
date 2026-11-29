@@ -65,7 +65,7 @@ def draft_post(event_data: dict) -> str:
       GROQ_API_KEY  — Groq API key (free at console.groq.com)
       GROQ_MODEL    — optional model override
     """
-    api_key = os.environ.get("GROQ_API_KEY", "")
+    api_key = os.environ.get("GROQ_API_KEY", "").strip()  # strip stray whitespace/newlines
     if not api_key:
         raise EnvironmentError(
             "GROQ_API_KEY is not set. "
