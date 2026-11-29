@@ -9,6 +9,10 @@ on:
         description: "Include weekly starred-repos digest"
         type: boolean
         default: false
+      repo_url:
+        description: "Optional: GitHub repo URL to showcase (e.g. https://github.com/user/repo)"
+        type: string
+        default: ""
 
 permissions:
   contents: write   # to commit state/processed.json and screenshots
@@ -43,6 +47,7 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GROQ_MODEL:   ${{ secrets.GROQ_MODEL }}
           WEEKLY_DIGEST:     ${{ inputs.weekly_digest || 'false' }}
+          CUSTOM_REPO_URL:   ${{ inputs.repo_url || '' }}
         run: |
           cd src
           python main.py

@@ -161,6 +161,45 @@ def _build_issue_body(
 # Main entry point
 # ---------------------------------------------------------------------------
 
+def _build_repo_showcase_event(token: str, repo_url: str) -> GitHubEvent:
+    """Build a GitHubEvent for a manually specified public GitHub repository URL."""
+    cleaned = repo_url.strip().rstrip("/")
+    parts = cleaned.replace("https://github.com/", "").split("/")
+    if len(parts) < 2:
+        raise ValueError(f"Invalid GitHub repo URL: {repo_url}")
+    owner, repo = parts[0], parts[1]
+
+    headers = _gh_headers(token)
+    r = requests.get(f"{GITHUB_API}/repos/{owner}/{repo}", headers=headers, timeout=15)
+    r.raise_for_status()
+    repo_data = r.json()
+    if repo_data.get("private"):
+        raise ValueError(f"Repository {owner}/{repo} is private — skipping.")
+
+    readme_excerpt = ""
+    rm = requests.get(f"{GITHUB_API}/repos/{owner}/{repo}/readme", headers=headers, timeout=15)
+    if rm.status_code == 200:
+        raw_b64 = rm.json().get("content", "")
+        readme_excerpt = base64.b64decode(raw_b64).decode("utf-8", errors="ignore")[:800]
+
+    desc = repo_data.get("description") or ""
+    full_desc = f"{desc}\n\n{readme_excerpt}".strip()
+    return GitHubEvent(
+        event_id=f"repo_showcase_{owner}_{repo}",
+        event_type="repo_showcase",
+        title=f"Project showcase: {owner}/{repo}",
+        description=full_desc[:1000],
+        repo_name=repo,
+        repo_owner=owner,
+        html_url=repo_data["html_url"],
+        item_url=repo_data["html_url"],
+        extra={
+            "language": repo_data.get("language") or "",
+            "stars": repo_data.get("stargazers_count", 0),
+        },
+    )
+
+
 def main() -> None:
     token = os.environ["GITHUB_TOKEN"]
     username = os.environ["GITHUB_USERNAME"]
@@ -170,10 +209,15 @@ def main() -> None:
     this_owner, this_repo_name = this_repo.split("/", 1)
 
     weekly_digest = os.environ.get("WEEKLY_DIGEST", "false").lower() == "true"
+    custom_repo_url = os.environ.get("CUSTOM_REPO_URL", "").strip()
 
     # 1. Load state and detect new events.
     state = load_state()
-    new_events = build_events(token, username, state, weekly_digest=weekly_digest)
+    if custom_repo_url:
+        logger.info("Running manual repo showcase for: %s", custom_repo_url)
+        new_events = [_build_repo_showcase_event(token, custom_repo_url)]
+    else:
+        new_events = build_events(token, username, state, weekly_digest=weekly_digest)
 
     if not new_events:
         logger.info("No new events detected. Saving state and exiting.")
