@@ -112,8 +112,9 @@ def _build_issue_body(
 ) -> str:
     img_section = ""
     if screenshot_repo_path:
+        branch = os.environ.get("GITHUB_REF_NAME", "master")
         raw_url = (
-            f"https://raw.githubusercontent.com/{repo_owner}/{repo_name}/main/{screenshot_repo_path}"
+            f"https://raw.githubusercontent.com/{repo_owner}/{repo_name}/{branch}/{screenshot_repo_path}"
         )
         img_section = f"\n### Screenshot\n\n![Screenshot]({raw_url})\n"
 
