@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 
 LINKEDIN_API_BASE = "https://api.linkedin.com/v2"
 LINKEDIN_API_REST = "https://api.linkedin.com/rest"
-LINKEDIN_VERSION = "202404"
+LINKEDIN_VERSION = "202609"
 
 
 # ---------------------------------------------------------------------------
