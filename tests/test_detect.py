@@ -189,16 +189,16 @@ class TestBuildEventsDedup:
         events2 = build_events("token", "testuser", state)
         assert len(events2) == 0
 
-    @patch("detect.detect_star_milestones", return_value=[])
-    @patch("detect.detect_commented_closed_issues", return_value=[])
-    @patch("detect.detect_closed_issues")
-    @patch("detect.detect_merged_prs", return_value=[])
-    def test_closed_issue_event_type(self, _mock_prs, mock_issues, *_):
-        mock_issues.return_value = [MOCK_ISSUE_ITEM]
+    @patch("detect.detect_merged_prs")
+    def test_own_repo_pr_is_skipped(self, mock_prs):
+        own_pr = {
+            **MOCK_PR_ITEM,
+            "repository_url": "https://api.github.com/repos/testuser/myrepo",
+        }
+        mock_prs.return_value = [own_pr]
         state = {"processed_ids": [], "star_milestones": {}}
         events = build_events("token", "testuser", state)
-        assert len(events) == 1
-        assert events[0].event_type == "closed_issue"
+        assert events == []
 
     @patch("detect.detect_star_milestones", return_value=[])
     @patch("detect.detect_commented_closed_issues", return_value=[])

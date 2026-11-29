@@ -93,9 +93,9 @@ def _repo_parts(item: dict) -> tuple[str, str]:
 # ---------------------------------------------------------------------------
 
 def detect_merged_prs(token: str, username: str, since_days: int = 7) -> list[dict]:
-    """Fetch PRs authored by *username* that have been merged recently."""
+    """Fetch PRs authored by *username* in other people's repos that were merged recently."""
     since = (datetime.now(timezone.utc) - timedelta(days=since_days)).strftime("%Y-%m-%d")
-    query = f"author:{username} type:pr is:merged updated:>{since}"
+    query = f"author:{username} type:pr is:merged -user:{username} updated:>{since}"
     return _search(token, query)
 
 
@@ -193,9 +193,11 @@ def build_events(
     processed: set[str] = set(state.get("processed_ids", []))
     new_events: list[GitHubEvent] = []
 
-    # 1. Merged PRs -------------------------------------------------------
+    # 1. Merged PRs in other people's repos -------------------------------
     for item in detect_merged_prs(token, username):
         owner, repo = _repo_parts(item)
+        if owner.lower() == username.lower():
+            continue
         event_id = f"pr_merged_{item['number']}_{owner}_{repo}"
         if event_id in processed:
             continue
@@ -208,62 +210,7 @@ def build_events(
             repo_owner=owner,
             html_url=item["html_url"],
             item_url=item["html_url"],
-        ))
-
-    # 2. Issues I opened that were closed ---------------------------------
-    for item in detect_closed_issues(token, username):
-        owner, repo = _repo_parts(item)
-        event_id = f"issue_closed_{item['number']}_{owner}_{repo}"
-        if event_id in processed:
-            continue
-        new_events.append(GitHubEvent(
-            event_id=event_id,
-            event_type="closed_issue",
-            title=f"Issue closed: {item['title']}",
-            description=(item.get("body") or "")[:1000],
-            repo_name=repo,
-            repo_owner=owner,
-            html_url=item["html_url"],
-            item_url=item["html_url"],
-        ))
-
-    # 3. Issues I commented on (not mine) that got closed -----------------
-    for item in detect_commented_closed_issues(token, username):
-        owner, repo = _repo_parts(item)
-        event_id = f"commented_closed_{item['number']}_{owner}_{repo}"
-        if event_id in processed:
-            continue
-        new_events.append(GitHubEvent(
-            event_id=event_id,
-            event_type="commented_issue",
-            title=f"Issue resolved (I contributed): {item['title']}",
-            description=(item.get("body") or "")[:1000],
-            repo_name=repo,
-            repo_owner=owner,
-            html_url=item["html_url"],
-            item_url=item["html_url"],
             extra={"project_maintainer": owner},
-        ))
-
-    # 4. Star milestones --------------------------------------------------
-    for milestone_data in detect_star_milestones(token, username, state):
-        repo_obj = milestone_data["repo"]
-        event_id = f"star_milestone_{repo_obj['name']}_{milestone_data['milestone']}"
-        if event_id in processed:
-            continue
-        new_events.append(GitHubEvent(
-            event_id=event_id,
-            event_type="star_milestone",
-            title=f"{repo_obj['name']} reached {milestone_data['milestone']} stars",
-            description=repo_obj.get("description") or "",
-            repo_name=repo_obj["name"],
-            repo_owner=repo_obj["owner"]["login"],
-            html_url=repo_obj["html_url"],
-            item_url=repo_obj["html_url"],
-            extra={
-                "stars": milestone_data["stars"],
-                "milestone": milestone_data["milestone"],
-            },
         ))
 
     # 5. Weekly starred repos digest (optional) ---------------------------
