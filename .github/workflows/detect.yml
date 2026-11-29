@@ -38,7 +38,7 @@ jobs:
       - name: Detect events and open draft issues
         env:
           GITHUB_TOKEN:      ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_USERNAME:   ${{ secrets.GITHUB_USERNAME }}
+          GITHUB_USERNAME:   ${{ secrets.MY_GITHUB_USERNAME }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GROQ_MODEL:   ${{ secrets.GROQ_MODEL }}
