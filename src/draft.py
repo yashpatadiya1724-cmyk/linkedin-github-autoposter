@@ -72,7 +72,7 @@ def draft_post(event_data: dict) -> str:
             "Get a free key at https://console.groq.com/keys and add it as a GitHub secret."
         )
 
-    model = os.environ.get("GROQ_MODEL", DEFAULT_MODEL)
+    model = (os.environ.get("GROQ_MODEL") or DEFAULT_MODEL).strip()
     system_prompt = load_system_prompt()
     user_message = _format_user_message(event_data)
 
@@ -106,6 +106,8 @@ def draft_post(event_data: dict) -> str:
             "Groq rate limit hit (HTTP 429). The free tier allows 14,400 req/day. "
             "Wait a minute and retry, or upgrade at console.groq.com."
         )
+    if response.status_code >= 400:
+        logger.error("Groq API error %d: %s", response.status_code, response.text[:500])
     response.raise_for_status()
 
     text: str = response.json()["choices"][0]["message"]["content"].strip()
