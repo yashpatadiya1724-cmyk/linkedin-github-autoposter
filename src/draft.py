@@ -24,7 +24,8 @@ logger = logging.getLogger(__name__)
 
 PROMPT_PATH = Path("prompts/post_prompt.md")
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
-DEFAULT_MODEL = "llama-3.1-8b-instant"
+GROQ_MODELS_URL = "https://api.groq.com/openai/v1/models"
+DEFAULT_MODEL = "llama-3.3-70b-versatile"
 
 _DEFAULT_SYSTEM_PROMPT = (
     "Write a professional first-person LinkedIn post (80–150 words) about the "
@@ -57,6 +58,53 @@ def _format_user_message(event_data: dict) -> str:
     return "\n".join(lines)
 
 
+def _pick_available_model(api_key: str) -> str | None:
+    """Query Groq /models and return a usable chat model ID as fallback."""
+    try:
+        r = requests.get(
+            GROQ_MODELS_URL,
+            headers={"Authorization": f"Bearer {api_key}"},
+            timeout=15,
+        )
+        r.raise_for_status()
+        models = [m["id"] for m in r.json().get("data", []) if m.get("active", True)]
+        excluded = ("whisper", "tts", "guard", "safeguard", "playai", "distil-whisper")
+        chat_models = [m for m in models if not any(ex in m.lower() for ex in excluded)]
+        logger.info("Available Groq chat models: %s", chat_models)
+        for preferred in (
+            "llama-3.3-70b-versatile",
+            "llama-3.1-8b-instant",
+            "openai/gpt-oss-20b",
+            "qwen/qwen3-32b",
+        ):
+            if preferred in chat_models:
+                return preferred
+        return chat_models[0] if chat_models else None
+    except Exception as exc:
+        logger.warning("Failed to list Groq models: %s", exc)
+        return None
+
+
+def _call_groq(api_key: str, model: str, system_prompt: str, user_message: str) -> requests.Response:
+    return requests.post(
+        GROQ_API_URL,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+        json={
+            "model": model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_message},
+            ],
+            "max_tokens": 512,
+            "temperature": 0.7,
+        },
+        timeout=30,
+    )
+
+
 def draft_post(event_data: dict) -> str:
     """
     Call the Groq API and return a LinkedIn post draft string.
@@ -78,23 +126,14 @@ def draft_post(event_data: dict) -> str:
 
     logger.info("Drafting post — model=%s, event_type=%s", model, event_data.get("event_type"))
 
-    response = requests.post(
-        GROQ_API_URL,
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        },
-        json={
-            "model": model,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_message},
-            ],
-            "max_tokens": 512,
-            "temperature": 0.7,
-        },
-        timeout=30,
-    )
+    response = _call_groq(api_key, model, system_prompt, user_message)
+
+    if response.status_code == 404:
+        logger.warning("Model '%s' returned 404; querying available Groq models...", model)
+        fallback = _pick_available_model(api_key)
+        if fallback and fallback != model:
+            logger.info("Retrying with fallback Groq model: %s", fallback)
+            response = _call_groq(api_key, fallback, system_prompt, user_message)
 
     if response.status_code == 401:
         raise PermissionError(
