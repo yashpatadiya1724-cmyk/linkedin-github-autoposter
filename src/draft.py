@@ -68,14 +68,16 @@ def _pick_available_model(api_key: str) -> str | None:
         )
         r.raise_for_status()
         models = [m["id"] for m in r.json().get("data", []) if m.get("active", True)]
-        excluded = ("whisper", "tts", "guard", "safeguard", "playai", "distil-whisper")
+        excluded = ("whisper", "tts", "guard", "safeguard", "playai", "distil-whisper", "orpheus")
         chat_models = [m for m in models if not any(ex in m.lower() for ex in excluded)]
         logger.info("Available Groq chat models: %s", chat_models)
         for preferred in (
             "llama-3.3-70b-versatile",
             "llama-3.1-8b-instant",
             "openai/gpt-oss-20b",
-            "qwen/qwen3-32b",
+            "openai/gpt-oss-120b",
+            "qwen/qwen3.8-27b",
+            "allam-2-7b",
         ):
             if preferred in chat_models:
                 return preferred
@@ -86,21 +88,24 @@ def _pick_available_model(api_key: str) -> str | None:
 
 
 def _call_groq(api_key: str, model: str, system_prompt: str, user_message: str) -> requests.Response:
+    payload: dict = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_message},
+        ],
+        "max_tokens": 2048,
+        "temperature": 0.7,
+    }
+    if "gpt-oss" in model.lower():
+        payload["reasoning_effort"] = "low"
     return requests.post(
         GROQ_API_URL,
         headers={
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         },
-        json={
-            "model": model,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_message},
-            ],
-            "max_tokens": 512,
-            "temperature": 0.7,
-        },
+        json=payload,
         timeout=30,
     )
 
@@ -149,6 +154,8 @@ def draft_post(event_data: dict) -> str:
         logger.error("Groq API error %d: %s", response.status_code, response.text[:500])
     response.raise_for_status()
 
-    text: str = response.json()["choices"][0]["message"]["content"].strip()
+    text: str = (response.json()["choices"][0]["message"].get("content") or "").strip()
+    if not text:
+        raise RuntimeError(f"Groq returned empty content for model '{model}'.")
     logger.info("Draft generated: %d chars", len(text))
     return text
