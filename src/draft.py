@@ -1,8 +1,16 @@
 """
-draft.py — LLM-based LinkedIn post drafting via the Anthropic SDK.
+draft.py — LLM-based LinkedIn post drafting via the Groq API (free tier).
 
-Reads the system prompt from prompts/post_prompt.md, formats the
-event data as a user message, and returns the generated post text.
+Uses Groq's OpenAI-compatible API with llama-3.1-8b-instant by default.
+Reads the system prompt from prompts/post_prompt.md.
+
+Required env vars:
+  GROQ_API_KEY   — from https://console.groq.com/keys
+  GROQ_MODEL     — optional, defaults to llama-3.1-8b-instant
+
+Free tier limits (as of 2025):
+  14,400 tokens/min | 500,000 tokens/day | 14,400 requests/day
+  Each post draft ≈ 700 tokens total → effectively unlimited for this use case.
 """
 from __future__ import annotations
 
@@ -10,11 +18,14 @@ import logging
 import os
 from pathlib import Path
 
-import anthropic
+import requests
 
 logger = logging.getLogger(__name__)
 
 PROMPT_PATH = Path("prompts/post_prompt.md")
+GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
+DEFAULT_MODEL = "llama-3.1-8b-instant"
+
 _DEFAULT_SYSTEM_PROMPT = (
     "Write a professional first-person LinkedIn post (80–150 words) about the "
     "GitHub event described. Include the GitHub link at the end. Add 3–5 hashtags. "
@@ -33,14 +44,11 @@ def load_system_prompt() -> str:
 
 
 def _format_user_message(event_data: dict) -> str:
-    """
-    Serialise event_data into a readable message for the LLM.
-    Long descriptions are truncated so we stay within token budgets.
-    """
+    """Serialise event_data for the LLM. Truncates long descriptions."""
     lines: list[str] = []
     for key, value in event_data.items():
         if key == "description":
-            continue  # handled separately below
+            continue
         if value or value == 0:
             lines.append(f"**{key}**: {value}")
     description = str(event_data.get("description", "")).strip()
@@ -51,28 +59,55 @@ def _format_user_message(event_data: dict) -> str:
 
 def draft_post(event_data: dict) -> str:
     """
-    Call the Anthropic API and return a LinkedIn post draft string.
+    Call the Groq API and return a LinkedIn post draft string.
 
     Required env vars:
-      ANTHROPIC_API_KEY  — API key
-      ANTHROPIC_MODEL    — model name (e.g. claude-opus-4-5)
+      GROQ_API_KEY  — Groq API key (free at console.groq.com)
+      GROQ_MODEL    — optional model override
     """
-    api_key = os.environ["ANTHROPIC_API_KEY"]
-    model = os.environ.get("ANTHROPIC_MODEL", "claude-opus-4-5")
+    api_key = os.environ.get("GROQ_API_KEY", "")
+    if not api_key:
+        raise EnvironmentError(
+            "GROQ_API_KEY is not set. "
+            "Get a free key at https://console.groq.com/keys and add it as a GitHub secret."
+        )
 
-    client = anthropic.Anthropic(api_key=api_key)
+    model = os.environ.get("GROQ_MODEL", DEFAULT_MODEL)
     system_prompt = load_system_prompt()
     user_message = _format_user_message(event_data)
 
-    logger.info("Drafting post with model=%s for event_type=%s", model, event_data.get("event_type"))
+    logger.info("Drafting post — model=%s, event_type=%s", model, event_data.get("event_type"))
 
-    message = client.messages.create(
-        model=model,
-        max_tokens=512,
-        system=system_prompt,
-        messages=[{"role": "user", "content": user_message}],
+    response = requests.post(
+        GROQ_API_URL,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+        json={
+            "model": model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_message},
+            ],
+            "max_tokens": 512,
+            "temperature": 0.7,
+        },
+        timeout=30,
     )
 
-    text: str = message.content[0].text.strip()
+    if response.status_code == 401:
+        raise PermissionError(
+            "Groq API key is invalid or expired (HTTP 401). "
+            "Regenerate at https://console.groq.com/keys and update the GROQ_API_KEY secret."
+        )
+    if response.status_code == 429:
+        raise RuntimeError(
+            "Groq rate limit hit (HTTP 429). The free tier allows 14,400 req/day. "
+            "Wait a minute and retry, or upgrade at console.groq.com."
+        )
+    response.raise_for_status()
+
+    text: str = response.json()["choices"][0]["message"]["content"].strip()
     logger.info("Draft generated: %d chars", len(text))
     return text

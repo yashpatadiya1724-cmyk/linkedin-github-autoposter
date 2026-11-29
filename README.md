@@ -158,8 +158,8 @@ Go to your repo → **Settings → Secrets and variables → Actions → New rep
 | Secret name | Value |
 |---|---|
 | `GITHUB_USERNAME` | Your GitHub username |
-| `ANTHROPIC_API_KEY` | Your Anthropic API key (from [console.anthropic.com](https://console.anthropic.com)) |
-| `ANTHROPIC_MODEL` | Model name, e.g. `claude-opus-4-5` |
+| `GROQ_API_KEY` | Free key from [console.groq.com/keys](https://console.groq.com/keys) |
+| `GROQ_MODEL` | `llama-3.1-8b-instant` (free & fast) or `llama-3.3-70b-versatile` |
 | `LINKEDIN_ACCESS_TOKEN` | The token from step 2 above |
 
 > [!NOTE]
