@@ -79,7 +79,9 @@ def _search(token: str, query: str, per_page: int = 30) -> list[dict]:
     params = {"q": query, "per_page": per_page, "sort": "updated", "order": "desc"}
     r = requests.get(url, headers=_headers(token), params=params, timeout=30)
     r.raise_for_status()
-    return r.json().get("items", [])
+    items = r.json().get("items", [])
+    logger.info("GitHub search returned %d item(s) for query: %s", len(items), query)
+    return items
 
 
 def _repo_parts(item: dict) -> tuple[str, str]:
