@@ -1,4 +1,8 @@
 {
-  "processed_ids": [],
+  "processed_ids": [
+    "pr_merged_5_matthias-schuetz_THREE-BasicThirdPersonGame",
+    "pr_merged_5_brianrisk_SYNTHBLAST-threejs-game",
+    "pr_merged_15_michaelkolesidis_cherry-charm"
+  ],
   "star_milestones": {}
 }
