@@ -74,10 +74,21 @@ def _headers(token: str) -> dict:
 
 
 def _search(token: str, query: str, per_page: int = 30) -> list[dict]:
-    """Call the GitHub search/issues endpoint and return items."""
+    """Call the GitHub search/issues endpoint and return items.
+
+    GitHub Actions' default installation token (ghs_...) is scoped to a single
+    repository, which causes /search/issues to return 0 results for external
+    repos. For ghs_ tokens, omit Authorization so GitHub searches all public repos.
+    """
     url = f"{GITHUB_API}/search/issues"
     params = {"q": query, "per_page": per_page, "sort": "updated", "order": "desc"}
-    r = requests.get(url, headers=_headers(token), params=params, timeout=30)
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    if token and not token.startswith("ghs_"):
+        headers["Authorization"] = f"Bearer {token}"
+    r = requests.get(url, headers=headers, params=params, timeout=30)
     r.raise_for_status()
     items = r.json().get("items", [])
     logger.info("GitHub search returned %d item(s) for query: %s", len(items), query)
