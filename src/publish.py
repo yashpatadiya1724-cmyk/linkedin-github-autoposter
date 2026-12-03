@@ -34,6 +34,22 @@ SCREENSHOT_RE = re.compile(
     r"!\[Screenshot\]\((https://raw\.githubusercontent\.com/[^\)]+\.png)\)"
 )
 
+# LinkedIn Posts API "commentary" treats these characters as markup; unescaped,
+# the text gets truncated at the first one (e.g. "(").
+LINKEDIN_RESERVED_RE = re.compile(r"([\\|{}@\[\]()<>#*_~])")
+# Real hashtags (#Word at start of text or after whitespace) must stay unescaped.
+HASHTAG_TOKEN_RE = re.compile(r"((?:^|(?<=\s))#[A-Za-z][A-Za-z0-9_]*)")
+
+
+def escape_linkedin_commentary(text: str) -> str:
+    """Escape LinkedIn reserved characters, keeping real hashtags intact."""
+    parts = HASHTAG_TOKEN_RE.split(text)
+    # re.split with one capture group: odd indexes are hashtags.
+    return "".join(
+        part if i % 2 else LINKEDIN_RESERVED_RE.sub(r"\\\1", part)
+        for i, part in enumerate(parts)
+    )
+
 
 def _gh_headers(token: str) -> dict:
     return {
@@ -117,7 +133,7 @@ def handle_approved(
     # 3. Publish to LinkedIn
     try:
         publisher = LinkedInPublisher()
-        post_url = publisher.publish(post_text, image_path)
+        post_url = publisher.publish(escape_linkedin_commentary(post_text), image_path)
         logger.info("Published: %s", post_url)
     except LinkedInTokenError as exc:
         error_msg = (
