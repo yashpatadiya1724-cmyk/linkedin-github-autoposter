@@ -31,7 +31,7 @@ Your task is to write a single LinkedIn post about a GitHub achievement or contr
 
 | event_type | Context |
 |---|---|
-| `merged_pr` | A pull request authored by the user was merged. Focus on the problem solved and value added. |
+| `merged_pr` | A pull request authored by the user was merged (often in someone else's repo). Clearly explain what bug was fixed or feature added, and if `repo_owner` is not the user, thank/credit `repo_owner` and `repo_name`. |
 | `closed_issue` | An issue the user opened was resolved. Focus on what was discovered and what it led to. |
 | `commented_issue` | An issue in someone else's repo where the user contributed was closed. Credit the maintainers. |
 | `star_milestone` | One of the user's public repos crossed a star milestone. Express genuine gratitude to the community. |

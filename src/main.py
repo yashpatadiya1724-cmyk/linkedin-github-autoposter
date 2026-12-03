@@ -200,6 +200,25 @@ def _build_repo_showcase_event(token: str, repo_url: str) -> GitHubEvent:
     )
 
 
+def _fallback_post(event: GitHubEvent) -> str:
+    """Build a clean LinkedIn post from event metadata when the LLM API is unavailable."""
+    clean_title = event.title.removeprefix("PR merged: ").removeprefix("Project showcase: ").strip()
+    if event.event_type == "merged_pr" and event.repo_owner and event.repo_name:
+        return (
+            f"Excited to share that my pull request in {event.repo_owner}/{event.repo_name} just got merged! 🚀\n\n"
+            f"Contribution: {clean_title}\n\n"
+            f"Big thanks to {event.repo_owner} for reviewing and maintaining the project. "
+            f"Always rewarding to contribute to open source and ship fixes that help the community.\n\n"
+            f"{event.item_url}\n\n"
+            f"#OpenSource #GitHub #SoftwareEngineering #Coding #Contributions"
+        )
+    return (
+        f"Sharing a recent update on {event.repo_owner}/{event.repo_name}: {clean_title} 🚀\n\n"
+        f"{event.item_url}\n\n"
+        f"#OpenSource #GitHub #SoftwareEngineering"
+    )
+
+
 def main() -> None:
     token = os.environ["GITHUB_TOKEN"]
     username = os.environ["GITHUB_USERNAME"]
@@ -246,11 +265,8 @@ def main() -> None:
         try:
             post_text = draft_post(event_data)
         except Exception as exc:
-            logger.error("LLM drafting failed for %s: %s", event.event_id, exc)
-            post_text = (
-                f"[Auto-draft failed — please write post manually]\n\n"
-                f"Event: {event.title}\nURL: {event.item_url}\nError: {exc}"
-            )
+            logger.error("LLM drafting failed for %s: %s — using clean template fallback.", event.event_id, exc)
+            post_text = _fallback_post(event)
 
         # 4. Commit screenshot to repo (if we have one)
         screenshot_repo_path: str | None = None

@@ -102,6 +102,12 @@ def handle_approved(
 
     post_text = match.group(1).strip()
 
+    if "[Auto-draft failed" in post_text or "Groq API key is invalid" in post_text:
+        msg = "❌ Refusing to publish an auto-draft error message. Please edit the post text in the issue and re-add `approved`."
+        comment_on_issue(token, owner, repo_name, issue_number, msg)
+        logger.error("Blocked publishing error placeholder text.")
+        sys.exit(1)
+
     # 2. Download screenshot (optional)
     img_match = SCREENSHOT_RE.search(issue_body)
     image_path: Path | None = None
