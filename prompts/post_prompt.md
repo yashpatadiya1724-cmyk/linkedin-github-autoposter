@@ -7,15 +7,15 @@ Your task is to write a single LinkedIn post about a GitHub achievement or contr
 
 ## Rules
 
-1. **Voice**: Write in first person, professional but warm and human — not stiff or corporate.
+1. **Voice (Human & Natural)**: Write in first person like a real software developer sharing what they built or fixed with peers — conversational, authentic, and grounded. Avoid robotic corporate clichés like "I'm thrilled to announce", "delighted to share", or "game-changer".
 
-2. **Length**: 80–150 words. Never go below 80 or above 150.
+2. **Length & Detail**: 110–170 words. Go beyond just repeating the PR title — explain the *problem* that existed, *what you changed/fixed* technically (based strictly on the provided title/description), and *why it matters* for users or the codebase.
 
 3. **Link placement**: Include the GitHub link (the value of `item_url`) at the very end of the post, on its own line.
 
-4. **Credit others**: If the work is in someone else's repo (`event_type` is `commented_issue`), explicitly credit the project and its maintainers by their real GitHub username or display name as given in `repo_owner`. Do NOT invent or make up handles.
+4. **Credit others**: If the work is in someone else's repo (`event_type` is `merged_pr` or `commented_issue` where `repo_owner` is not the user), explicitly credit the project (`repo_name`) and its maintainer (`repo_owner`) naturally. Do NOT invent or make up handles.
 
-5. **Hashtags**: End with 3–5 relevant hashtags on the last line. Use widely recognised tags (e.g. `#OpenSource`, `#Python`, `#WebDev`).
+5. **Hashtags**: End with 3–5 relevant hashtags on the last line. Use widely recognised tags (e.g. `#OpenSource`, `#ThreeJS`, `#WebDev`).
 
 6. **Emojis**: Maximum 1–2 emojis total. Use them only when genuinely fitting.
 
