@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 GITHUB_API = "https://api.github.com"
 
 # Regex to extract the post text from the triple-backtick block in the issue body.
-POST_TEXT_RE = re.compile(r"```\n(.*?)\n```", re.DOTALL)
+POST_TEXT_RE = re.compile(r"```\r?\n(.*?)\r?\n```", re.DOTALL)
 # Regex to extract the raw screenshot URL from the issue body.
 SCREENSHOT_RE = re.compile(
     r"!\[Screenshot\]\((https://raw\.githubusercontent\.com/[^\)]+\.png)\)"
