@@ -40,6 +40,4 @@ jobs:
           LABEL_NAME:            ${{ github.event.label.name }}
           LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
           DRY_RUN:               ${{ secrets.DRY_RUN || 'false' }}
-        run: |
-          cd src
-          python publish.py
+        run: python src/publish.py

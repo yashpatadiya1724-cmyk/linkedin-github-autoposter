@@ -48,6 +48,4 @@ jobs:
           GROQ_MODEL:   ${{ secrets.GROQ_MODEL }}
           WEEKLY_DIGEST:     ${{ inputs.weekly_digest || 'false' }}
           CUSTOM_REPO_URL:   ${{ inputs.repo_url || '' }}
-        run: |
-          cd src
-          python main.py
+        run: python src/main.py
